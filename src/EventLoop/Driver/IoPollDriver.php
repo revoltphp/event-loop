@@ -26,6 +26,13 @@ use Time\Duration;
 final class IoPollDriver extends AbstractDriver
 {
     /**
+     * usleep() refuses more than UINT_MAX microseconds (about 71 minutes) since PHP 8.6, and a 32-bit build
+     * cannot pass more than PHP_INT_MAX. A longer wait sleeps in several turns: once the sleep returns, the
+     * loop finds nothing to do and sleeps again.
+     */
+    private const MAX_SLEEP_MICROSECONDS = 4_294_967_295;
+
+    /**
      * Codes of a FailedHandleAddException for handles the backend cannot poll: epoll reports EPERM
      * as ERROR_NOSUPPORT, kqueue reports EINVAL as ERROR_INVALID.
      */
@@ -327,15 +334,14 @@ final class IoPollDriver extends AbstractDriver
     private function poll(?float $timeout): void
     {
         if (!$this->watchers && !$this->alwaysReadyStreams) {
-            if ($timeout === null) { // Only signal callbacks are enabled, so sleep indefinitely.
-                /** @psalm-suppress ArgumentTypeCoercion */
-                \usleep(\PHP_INT_MAX);
+            if ($timeout === null) { // Only signal callbacks are enabled, so sleep until a signal arrives.
+                \usleep(\min(self::MAX_SLEEP_MICROSECONDS, \PHP_INT_MAX));
                 return;
             }
 
             if ($timeout > 0) { // Sleep until next timer expires.
                 /** @psalm-suppress ArgumentTypeCoercion $timeout is positive here. */
-                \usleep((int) ($timeout * 1_000_000));
+                \usleep((int) \min($timeout * 1_000_000, self::MAX_SLEEP_MICROSECONDS, \PHP_INT_MAX));
             }
 
             return;

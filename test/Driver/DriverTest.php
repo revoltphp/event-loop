@@ -244,6 +244,15 @@ abstract class DriverTest extends TestCase
         }
     }
 
+    private function checkForSignalAlarm(): void
+    {
+        $this->checkForSignalCapability();
+
+        if (!\function_exists('pcntl_alarm')) {
+            self::markTestSkipped("pcntl_alarm() is required for a signal sent from outside the loop. Skipping.");
+        }
+    }
+
     public function testCallbackUnrefRerefRunResult(): void
     {
         $invoked = false;
@@ -1269,6 +1278,61 @@ abstract class DriverTest extends TestCase
                 echo "caught SIGUSR1";
             });
         });
+    }
+
+    /**
+     * With no stream and no timer to wait for, the loop sleeps until a signal arrives.
+     */
+    public function testSignalOnlyLoopSleepsUntilTheSignal(): void
+    {
+        $this->checkForSignalAlarm();
+
+        $invoked = false;
+
+        try {
+            $this->start(function (Driver $loop) use (&$invoked): void {
+                $loop->onSignal(\SIGALRM, function (string $callbackId) use ($loop, &$invoked): void {
+                    $invoked = true;
+                    $loop->cancel($callbackId);
+                });
+
+                \pcntl_alarm(1);
+            });
+        } finally {
+            \pcntl_alarm(0);
+        }
+
+        self::assertTrue($invoked);
+    }
+
+    /**
+     * The next timer is due after longer than usleep() accepts at once: UINT_MAX microseconds, about 71 minutes.
+     */
+    public function testSignalArrivesWhileSleepingUntilADistantTimer(): void
+    {
+        $this->checkForSignalAlarm();
+
+        $invoked = false;
+
+        try {
+            $this->start(function (Driver $loop) use (&$invoked): void {
+                $timerId = $loop->delay(5000, static function (): void {
+                    // never reached
+                });
+
+                $loop->onSignal(\SIGALRM, function (string $callbackId) use ($loop, $timerId, &$invoked): void {
+                    $invoked = true;
+                    $loop->cancel($callbackId);
+                    $loop->cancel($timerId);
+                });
+
+                \pcntl_alarm(1);
+            });
+        } finally {
+            \pcntl_alarm(0);
+        }
+
+        self::assertTrue($invoked);
     }
 
     public function testInitiallyDisabledOnSignalCallback(): void
