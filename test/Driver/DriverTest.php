@@ -1458,6 +1458,34 @@ abstract class DriverTest extends TestCase
         self::assertGreaterThan(\microtime(true), $t + 0.1);
     }
 
+    public function testReenabledDelayIsRescheduledFromEnableTime(): void
+    {
+        $delay = 0.4;
+        $reenableAfter = 0.2;
+        $reenabledAt = null;
+        $firedAt = null;
+
+        $this->start(function (Driver $loop) use ($delay, $reenableAfter, &$reenabledAt, &$firedAt): void {
+            $guardId = $loop->delay(2, $loop->stop(...));
+
+            $callbackId = $loop->delay($delay, function () use ($loop, $guardId, &$firedAt): void {
+                $firedAt = \hrtime(true);
+                $loop->cancel($guardId);
+            });
+
+            $loop->delay($reenableAfter, function () use ($loop, $callbackId, &$reenabledAt): void {
+                $loop->disable($callbackId);
+                $loop->enable($callbackId);
+                $reenabledAt = \hrtime(true);
+            });
+        });
+
+        self::assertNotNull($reenabledAt);
+        self::assertNotNull($firedAt);
+        // The delay must expire relative to the enable time. The broken timer fires after ~0.2s.
+        self::assertGreaterThanOrEqual(0.3, ($firedAt - $reenabledAt) / 1_000_000_000);
+    }
+
     public function testDeferEnabledInNextTick(): void
     {
         $tick = function () {
