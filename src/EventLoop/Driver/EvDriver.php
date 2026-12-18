@@ -189,7 +189,17 @@ final class EvDriver extends AbstractDriver
                     // @codeCoverageIgnoreEnd
                 }
             } else {
-                $this->events[$id]->start();
+                $event = $this->events[$id];
+
+                if ($callback instanceof TimerCallback) {
+                    \assert($event instanceof \EvTimer);
+                    $event->set(
+                        \max(0, $callback->expiration - $now),
+                        $callback->repeat ? $callback->interval : 0,
+                    );
+                }
+
+                $event->start();
             }
 
             if ($callback instanceof SignalCallback) {
