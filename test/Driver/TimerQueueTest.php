@@ -10,6 +10,26 @@ use Revolt\EventLoop\Internal\TimerQueue;
 
 class TimerQueueTest extends TestCase
 {
+    public function testRemoveLastTimerAndReuseSlot(): void
+    {
+        $queue = new TimerQueue();
+        $noop = static function (): void {
+        };
+        $first = new TimerCallback('a', 1, $noop, 1);
+        $last = new TimerCallback('b', 2, $noop, 2);
+
+        $queue->insert($first);
+        $queue->insert($last);
+        $queue->remove($last);
+        self::assertSame($first, $queue->extract(1));
+        self::assertNull($queue->peek());
+
+        $queue->insert($last);
+        $queue->remove($first);
+        self::assertSame($last, $queue->extract(2));
+        self::assertNull($queue->peek());
+    }
+
     public function testHeapOrder(): void
     {
         $values = [

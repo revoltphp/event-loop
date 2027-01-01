@@ -140,17 +140,22 @@ final class TimerQueue
     {
         $length = \count($this->callbacks) - 1;
         $id = $this->callbacks[$node]->id;
+        unset($this->pointers[$id]);
+
+        if ($node === $length) {
+            unset($this->callbacks[$length]);
+            return;
+        }
+
         $left = $this->callbacks[$node] = $this->callbacks[$length];
         $this->pointers[$left->id] = $node;
-        unset($this->callbacks[$length], $this->pointers[$id]);
+        unset($this->callbacks[$length]);
 
-        if ($node < $length) { // don't need to do anything if we removed the last element
-            $parent = ($node - 1) >> 1;
-            if ($parent >= 0 && $this->callbacks[$node]->expiration < $this->callbacks[$parent]->expiration) {
-                $this->heapifyUp($node);
-            } else {
-                $this->heapifyDown($node);
-            }
+        $parent = ($node - 1) >> 1;
+        if ($parent >= 0 && $this->callbacks[$node]->expiration < $this->callbacks[$parent]->expiration) {
+            $this->heapifyUp($node);
+        } else {
+            $this->heapifyDown($node);
         }
     }
 }
