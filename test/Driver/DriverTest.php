@@ -1521,6 +1521,42 @@ abstract class DriverTest extends TestCase
         });
     }
 
+    public function testMicrotasksWithAndWithoutArgumentsRunInOrder(): void
+    {
+        $this->expectOutputString('1234');
+
+        $this->loop->queue(static function (string $first, string $second): void {
+            echo $first, $second;
+        }, second: '2', first: '1');
+
+        $this->loop->queue(static function (): void {
+            echo '3';
+        });
+
+        $this->loop->queue(static function (string $value): void {
+            echo $value;
+        }, '4');
+
+        $this->loop->run();
+    }
+
+    public function testMicrotaskPreservesArgumentsAtTheStorageBoundary(): void
+    {
+        $closure = static function (): void {
+        };
+        $args = [null, [], $closure, 'a', 1, 2, $closure];
+        $received = [];
+        $collect = static function (...$values) use (&$received): void {
+            $received[] = $values;
+        };
+
+        $this->loop->queue($collect, ...$args);
+        $this->loop->queue($collect, ...$args, last: $closure);
+        $this->loop->run();
+
+        self::assertSame([$args, $args + ['last' => $closure]], $received);
+    }
+
     public function testMicrotaskExecutionDoesNotKeepReferenceToArgs(): void
     {
         $this->expectOutputString('123');
