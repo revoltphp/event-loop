@@ -74,4 +74,25 @@ class TimerQueueTest extends TestCase
 
         self::assertSame($values, $output);
     }
+
+    public function testRemoveTimersMovedDuringExtraction(): void
+    {
+        $queue = new TimerQueue();
+        $noop = static function (): void {
+        };
+        for ($i = 1; $i <= 7; ++$i) {
+            $timers[$i] = new TimerCallback('t' . $i, $i, $noop, $i);
+            $queue->insert($timers[$i]);
+        }
+
+        self::assertSame($timers[1], $queue->extract(1));
+        $queue->remove($timers[4]);
+        $queue->remove($timers[7]);
+        $queue->remove($timers[2]);
+
+        foreach ([3, 5, 6] as $i) {
+            self::assertSame($timers[$i], $queue->extract($i));
+        }
+        self::assertNull($queue->peek());
+    }
 }
