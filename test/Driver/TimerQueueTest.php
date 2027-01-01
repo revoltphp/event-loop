@@ -44,6 +44,8 @@ class TimerQueueTest extends TestCase
         ];
         $indexToRemove = 16;
         $queue = new TimerQueue();
+        self::assertNull($queue->peek());
+
         $id = 'a';
         $callbacks = [];
         foreach ($values as $value) {
@@ -67,6 +69,8 @@ class TimerQueueTest extends TestCase
 
         \array_splice($values, $indexToRemove, 1);
         \sort($values);
+        self::assertSame($values[0], $queue->peek());
+
         $output = [];
         while (($extracted = $queue->extract(\PHP_INT_MAX)) !== null) {
             $output[] = $extracted->expiration;
