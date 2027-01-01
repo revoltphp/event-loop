@@ -52,7 +52,7 @@ abstract class AbstractDriver implements Driver
 
     private readonly \stdClass $internalSuspensionMarker;
 
-    /** @var \SplQueue<array{\Closure, array}> */
+    /** @var \SplQueue<\Closure|non-empty-array> */
     private readonly \SplQueue $microtaskQueue;
 
     /** @var \SplQueue<DriverCallback> */
@@ -140,7 +140,18 @@ abstract class AbstractDriver implements Driver
     #[\Override]
     public function queue(\Closure $closure, mixed ...$args): void
     {
-        $this->microtaskQueue->enqueue([$closure, $args]);
+        if (!$args) {
+            $this->microtaskQueue->enqueue($closure);
+            return;
+        }
+
+        // Reuse the argument array while the closure fits in PHP's initial eight slots.
+        if (\count($args) < 8) {
+            $args[] = $closure;
+            $this->microtaskQueue->enqueue($args);
+        } else {
+            $this->microtaskQueue->enqueue([$closure, $args]);
+        }
     }
 
     #[\Override]
@@ -442,11 +453,24 @@ abstract class AbstractDriver implements Driver
     private function invokeMicrotasks(\Fiber $fiber): void
     {
         while (!$this->microtaskQueue->isEmpty()) {
-            [$callback, $args] = $this->microtaskQueue->dequeue();
+            $args = $this->microtaskQueue->dequeue();
+            if ($args instanceof \Closure) {
+                $callback = $args;
+            } elseif (\is_array($args[\array_key_last($args)])) {
+                \assert($args[0] instanceof \Closure && \is_array($args[1]));
+                [$callback, $args] = $args;
+            } else {
+                /** @var \Closure $callback */
+                $callback = \array_pop($args);
+            }
 
             try {
-                // Clear $args to allow garbage collection
-                $callback(...$args, ...($args = []));
+                if (\is_array($args)) {
+                    // Clear $args to allow garbage collection
+                    $callback(...$args, ...($args = []));
+                } else {
+                    $callback();
+                }
             } catch (\Throwable $exception) {
                 $this->error($callback, $exception);
             } finally {
