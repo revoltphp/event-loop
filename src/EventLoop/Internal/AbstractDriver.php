@@ -220,11 +220,7 @@ abstract class AbstractDriver implements Driver
     #[\Override]
     public function enable(string $callbackId): string
     {
-        if (!isset($this->callbacks[$callbackId])) {
-            throw InvalidCallbackError::invalidIdentifier($callbackId);
-        }
-
-        $callback = $this->callbacks[$callbackId];
+        $callback = $this->callbacks[$callbackId] ?? throw InvalidCallbackError::invalidIdentifier($callbackId);
 
         if ($callback->enabled) {
             return $callbackId; // Callback already enabled.
