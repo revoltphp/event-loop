@@ -441,7 +441,7 @@ abstract class AbstractDriver implements Driver
 
     private function invokeMicrotasks(\Fiber $fiber): void
     {
-        while (!$this->microtaskQueue->isEmpty()) {
+        while (\count($this->microtaskQueue) > 0) {
             [$callback, $args] = $this->microtaskQueue->dequeue();
 
             try {
@@ -519,7 +519,7 @@ abstract class AbstractDriver implements Driver
 
     private function invokeCallbacks(): void
     {
-        while (!$this->microtaskQueue->isEmpty() || !$this->callbackQueue->isEmpty()) {
+        while (\count($this->microtaskQueue) > 0 || \count($this->callbackQueue) > 0) {
             /** @noinspection PhpUnhandledExceptionInspection */
             if ($this->callbackFiber->isSuspended()) {
                 $yielded = $this->callbackFiber->resume();
@@ -597,7 +597,7 @@ abstract class AbstractDriver implements Driver
             do {
                 $this->invokeMicrotasks($fiber);
 
-                while ($fiber === $this->callbackFiber && !$this->callbackQueue->isEmpty()) {
+                while ($fiber === $this->callbackFiber && \count($this->callbackQueue) > 0) {
                     $callback = $this->callbackQueue->dequeue();
 
                     if (!isset($this->callbacks[$callback->id]) || !$callback->invokable) {
