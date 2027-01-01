@@ -33,6 +33,24 @@ class FiberLocalTest extends TestCase
         self::assertSame('initial', $fiberLocal->get());
     }
 
+    public function testUnsetIsLocalToTheCurrentFiber(): void
+    {
+        $local = new FiberLocal(static fn () => 'initial');
+        $local->set('main');
+
+        $fiber = new \Fiber(static function () use ($local): void {
+            $local->unset();
+            self::assertSame('initial', $local->get());
+
+            $local->set('fiber');
+            $local->unset();
+            self::assertSame('initial', $local->get());
+        });
+
+        $fiber->start();
+        self::assertSame('main', $local->get());
+    }
+
     public function testManualClear(): void
     {
         $fiberLocal = new FiberLocal(fn () => 'initial');

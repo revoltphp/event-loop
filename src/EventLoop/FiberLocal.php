@@ -63,7 +63,16 @@ final class FiberLocal
 
     public function unset(): void
     {
-        unset(self::getFiberStorage()[$this]);
+        $fiber = \Fiber::getCurrent() ?? self::$mainFiber;
+        if ($fiber === null) {
+            return;
+        }
+
+        /** @var \WeakMap|null $storage */
+        $storage = self::$localStorage[$fiber] ?? null;
+        if ($storage !== null) {
+            unset($storage[$this]);
+        }
     }
 
     /**
