@@ -83,7 +83,7 @@ final class TimerQueue
      */
     public function peek(): ?float
     {
-        return isset($this->callbacks[0]) ? $this->callbacks[0]->expiration : null;
+        return $this->callbacks[0]->expiration ?? null;
     }
 
     /**
