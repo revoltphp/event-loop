@@ -13,6 +13,17 @@ class TracingDriverTest extends DriverTest
         };
     }
 
+    public function testDumpIncludesNumberedCreationTrace(): void
+    {
+        $line = __LINE__ + 1;
+        $this->loop->defer(static fn () => null);
+
+        self::assertStringContainsString(
+            "#0 " . __FILE__ . ":{$line} " . TracingDriver::class . "->defer()\n#1 ",
+            $this->loop->dump()
+        );
+    }
+
     /**
      * @dataProvider provideRegistrationArgs
      * @group memoryleak
