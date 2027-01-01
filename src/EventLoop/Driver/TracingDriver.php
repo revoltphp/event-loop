@@ -287,7 +287,8 @@ final class TracingDriver implements Driver
      */
     private function formatStacktrace(array $trace): string
     {
-        return \implode("\n", \array_map(static function ($e, $i) {
+        $lines = [];
+        foreach ($trace as $i => $e) {
             $line = "#{$i} ";
 
             if (isset($e["file"], $e['line'])) {
@@ -298,7 +299,9 @@ final class TracingDriver implements Driver
                 $line .= $e["class"] . $e["type"];
             }
 
-            return $line . $e["function"] . "()";
-        }, $trace, \array_keys($trace)));
+            $lines[] = $line . $e["function"] . "()";
+        }
+
+        return \implode("\n", $lines);
     }
 }
