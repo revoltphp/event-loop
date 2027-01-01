@@ -103,22 +103,32 @@ final class TimerQueue
      */
     private function heapifyDown(int $node): void
     {
+        $start = $node;
+        $entry = $this->callbacks[$node];
         $length = \count($this->callbacks);
         while (($child = ($node << 1) + 1) < $length) {
-            if ($this->callbacks[$child]->expiration < $this->callbacks[$node]->expiration
+            if ($this->callbacks[$child]->expiration < $entry->expiration
                 && ($child + 1 >= $length || $this->callbacks[$child]->expiration < $this->callbacks[$child + 1]->expiration)
             ) {
                 // Left child is less than parent and right child.
-                $swap = $child;
-            } elseif ($child + 1 < $length && $this->callbacks[$child + 1]->expiration < $this->callbacks[$node]->expiration) {
+                $next = $child;
+            } elseif ($child + 1 < $length && $this->callbacks[$child + 1]->expiration < $entry->expiration) {
                 // Right child is less than parent and left child.
-                $swap = $child + 1;
+                $next = $child + 1;
             } else { // Left and right child are greater than parent.
                 break;
             }
 
-            $this->swap($node, $swap);
-            $node = $swap;
+            // Move each child up one level and write the original entry only at its final position.
+            $childEntry = $this->callbacks[$next];
+            $this->callbacks[$node] = $childEntry;
+            $this->pointers[$childEntry->id] = $node;
+            $node = $next;
+        }
+
+        if ($node !== $start) {
+            $this->callbacks[$node] = $entry;
+            $this->pointers[$entry->id] = $node;
         }
     }
 
